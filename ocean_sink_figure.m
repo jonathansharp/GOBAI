@@ -1,22 +1,34 @@
 % GCB Sink Figure
 
+fpaths = path_config('RFROM','dic');
+dic_data_dir = fullfile(fpaths.data_path,'Data');
+dic_figures_dir = fullfile(fpaths.data_path,'Figures');
+if ~isfolder(dic_data_dir); mkdir(dic_data_dir); end
+if ~isfolder(dic_figures_dir); mkdir(dic_figures_dir); end
+
 %% gcb data
-websave('Data/Global_Carbon_Budget_2025_v1.0.xlsx',...
-'https://globalcarbonbudget.org/download/2341/?tmstv=1762815901');
-gcb_f = 'Data/Global_Carbon_Budget_2025_v1.0.xlsx'; % filename from 2025 budget
+gcb_f = fullfile(fpaths.ancillary_data_path,'Global_Carbon_Budget_2025_v1.0.xlsx');
+if ~isfile(gcb_f)
+    websave(gcb_f,...
+        'https://globalcarbonbudget.org/download/2341/?tmstv=1762815901');
+end
 os = readtable(gcb_f,'Sheet','Ocean Sink','NumHeaderLines',31); % fluxes in PgC
 
 %% gobai and rfrom data
 ver = 'HR-v202608'; % product version
 modifier = 'fg';
-path = ['/fast6/dic/GOBAI/RFROM/FFNN/c20_Aug-2026_D/train80_val10_test10/' modifier '/']; % file path
+path = [fpaths.param_path 'GOBAI/RFROM/FFNN/c20_Aug-2026_D/train80_val10_test10/' modifier '/'];
 
-if ~isfile(['DIC/Data/dic_and_canth_inventories_' modifier '_' ver '.mat'])
+dic_inventory_file = fullfile(dic_data_dir,...
+    ['dic_and_canth_inventories_' modifier '_' ver '.mat']);
+if ~isfile(dic_inventory_file)
 
     gobai_f = [path 'GOBAI-Monthly-Mean-1x1-DIC-' ver '.nc']; % file name
     % gobai_f = [path 'gobai-monthly-mean-1x1-dic.nc']; % file name
-    rfrom_t_f = '/fast2/temperature/RFROM_TEMP_v2.2_2025/RFROMV22_TEMP_MONTHLY_MEAN_1x1.nc';
-    rfrom_s_f = '/fast3/salinity/RFROM_SAL_v2.2_2025/RFROMV22_SAL_MONTHLY_MEAN_1x1.nc';
+    rfrom_t_f = fullfile(fpaths.temp_path,'RFROM_TEMP_v2.2_2025',...
+        'RFROMV22_TEMP_MONTHLY_MEAN_1x1.nc');
+    rfrom_s_f = fullfile(fpaths.sal_path,'RFROM_SAL_v2.2_2025',...
+        'RFROMV22_SAL_MONTHLY_MEAN_1x1.nc');
     % download dimensions
     gobai.lon = ncread(gobai_f,'longitude');
     gobai.lat = ncread(gobai_f,'latitude');
@@ -68,14 +80,15 @@ if ~isfile(['DIC/Data/dic_and_canth_inventories_' modifier '_' ver '.mat'])
     % end parallel session
     delete(gcp('nocreate'));
     % save timeseries
-    save(['DIC/Data/dic_and_canth_inventories_' modifier '_' ver '.mat'],'yr','dic_inv','canth_inv','gobai','-mat');
+    save(dic_inventory_file,'yr','dic_inv','canth_inv','gobai','-mat');
 else
     % load timeseries
-    load(['DIC/Data/dic_and_canth_inventories_' modifier '_' ver '.mat']);
+    load(dic_inventory_file);
 end
 
 %% load canth from Mueller et al. (2023)
-m23.fname = 'Data/Muller-2023/dcant_emlr_cstar_mueller_94-04-14.nc';
+m23.fname = fullfile(fpaths.ancillary_data_path,'Muller-2023',...
+    'dcant_emlr_cstar_mueller_94-04-14.nc');
 m23.canth_94_04 = ncread(m23.fname,'dcant',[1 1 1 1 3 5],[Inf Inf Inf 1 1 1]);
 m23.canth_04_14 = ncread(m23.fname,'dcant',[1 1 1 2 3 5],[Inf Inf Inf 1 1 1]);
 m23.lat = ncread(m23.fname,'lat');
@@ -92,8 +105,9 @@ m23.mask = ~isnan(m23.canth_04_14);
 m23.canth_inv_04_14 = sum(m23.canth_04_14(m23.mask).*1027.*m23.vol(m23.mask).*12.01.*10^-21,'omitnan');
 
 %% load DIC from Keppler et al. (2023)
-if ~isfile('DIC/Data/mobo_inventories.mat')
-    mobo_name = 'DIC'; dstn = '/fast6/dic/';
+mobo_inventory_file = fullfile(dic_data_dir,'mobo_inventories.mat');
+if ~isfile(mobo_inventory_file)
+    mobo_name = 'DIC'; dstn = fpaths.param_path;
     mobo_local_fname = [dstn 'MPI_MOBO-DIC_2004-2019_v2.nc'];
     mobo.lon = ncread(mobo_local_fname,'lon');
     mobo.lon = convert_lon(mobo.lon,'format','0-360');
@@ -102,7 +116,8 @@ if ~isfile('DIC/Data/mobo_inventories.mat')
     mobo.time = datenum(2004,ncread(mobo_local_fname,'juld'),1);
     % mobo.var = ncread(mobo_local_fname,mobo_name);
     [lon3d,lat3d,depth3d] = ndgrid(mobo.lon,mobo.lat,mobo.depth);
-    rg_pres = double(ncread('Data/RG_CLIM/RG_Climatology_Sal.nc','Pressure'));
+    rg_pres = double(ncread(fullfile(fpaths.rg_clim_path,...
+        'RG_Climatology_Sal.nc'),'Pressure'));
     [rg_lon3d,rg_lat3d,rg_pres3d] = ndgrid(mobo.lon,mobo.lat,rg_pres);
     % determine inventory
     [mobo.vol,mobo.area] = weights3d(mobo.lon,mobo.lat,mobo.depth);
@@ -111,8 +126,8 @@ if ~isfile('DIC/Data/mobo_inventories.mat')
     parfor t = 1:length(mobo.time)
         dic = ncread(mobo_local_fname,mobo_name,[1 1 1 t],[Inf Inf Inf 1]);
         mask = dic > 0;
-        % tmp = double(ncread('Data/RG_CLIM/RG_Climatology_Temp.nc','Temperature',[1 1 1 t],[Inf Inf Inf 1]));
-        % sal = double(ncread('Data/RG_CLIM/RG_Climatology_Sal.nc','Salinity',[1 1 1 t],[Inf Inf Inf 1]));
+        % tmp = double(ncread(fullfile(fpaths.rg_clim_path,'RG_Climatology_Temp.nc'),'Temperature',[1 1 1 t],[Inf Inf Inf 1]));
+        % sal = double(ncread(fullfile(fpaths.rg_clim_path,'RG_Climatology_Sal.nc'),'Salinity',[1 1 1 t],[Inf Inf Inf 1]));
         % tmp = griddata(rg_lon3d,rg_lat3d,rg_pres3d,tmp,lon3d,lat3d,depth3d);
         % sal = griddata(rg_lon3d,rg_lat3d,rg_pres3d,sal,lon3d,lat3d,depth3d);
         % SA = gsw_SA_from_SP(sal,depth3d,lon3d,lat3d);
@@ -128,14 +143,14 @@ if ~isfile('DIC/Data/mobo_inventories.mat')
     dic = ncread(mobo_local_fname,mobo_name,[1 1 1 1],[Inf Inf Inf 1]);
     mobo.mask = dic > 0;
     % save timeseries
-    save('DIC/Data/mobo_inventories.mat','mobo','mobo_inv','-mat');
+    save(mobo_inventory_file,'mobo','mobo_inv','-mat');
 else
     % load timeseries
-    load('DIC/Data/mobo_inventories.mat');
+    load(mobo_inventory_file);
 end
 
 %% download GLODAP gridded file if needed
-dstn = '/fast6/dic/';
+dstn = fpaths.param_path;
 if ~isdir([dstn '/GLODAPv2.2016b_MappedClimatologies'])
     glodap_fname = 'https://www.nodc.noaa.gov/archive/arc0107/0162565/1.1/data/0-data/mapped/GLODAPv2.2016b_MappedClimatologies.tar.gz';
     websave([dstn 'GLODAPv2.2016b_MappedClimatologies.tar.gz'],glodap_fname);
@@ -146,7 +161,7 @@ if ~isdir([dstn '/GLODAPv2.2016b_MappedClimatologies'])
 end
 
 %% load glodap climatologies
-dstn = '/fast6/dic/';
+dstn = fpaths.param_path;
 GLODAP.lon = ncread([dstn 'GLODAPv2.2016b_MappedClimatologies/GLODAPv2.2016b.TCO2.nc'],'lon');
 GLODAP.lon = convert_lon(GLODAP.lon,'format','0-360');
 GLODAP.lat = ncread([dstn 'GLODAPv2.2016b_MappedClimatologies/GLODAPv2.2016b.TCO2.nc'],'lat');
@@ -226,7 +241,8 @@ legend({'GCB','GCB (products)','','','','','','','','','','GCB (models)',...
     'location','northwest');
     datetick('x','yyyy','keeplimits');
 ylabel('\DeltaDIC (PgC)');
-export_fig(gcf,['DIC/Figures/GCB_vs_GOBAI_vs_TRACE_inv_' modifier '_' ver '.png']);
+export_fig(gcf,fullfile(dic_figures_dir,...
+    ['GCB_vs_GOBAI_vs_TRACE_inv_' modifier '_' ver '.png']));
 close;
 
 %% plot annual ocean uptake
@@ -246,37 +262,43 @@ datetick('x','yyyy','keeplimits');
 % GCB only
 legend({'GCB','GCB (GOBMs)','','','','','','','','','','GCB (fCO2)',...
     '','','','','','','',''},'location','northwest');
-export_fig(gcf,['DIC/Figures/GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_only.png']);
+export_fig(gcf,fullfile(dic_figures_dir,...
+    ['GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_only.png']));
 % GCB and GOBAI
 gb_tmp = plot(time_ann(2:end),diff(dic_inv_ann(1:end)),'linewidth',3,'color',clrs(2,:));
 legend({'GCB','GCB (GOBMs)','','','','','','','','','','GCB (fCO2)',...
     '','','','','','','','','GOBAI-DIC'},...
     'location','northwest');
-export_fig(gcf,['DIC/Figures/GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_gobai.png']);
+export_fig(gcf,fullfile(dic_figures_dir,...
+    ['GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_gobai.png']));
 delete(gb_tmp);
 % GCB and MOBO
 plot(mobo.time_ann(2:end),diff(mobo_inv_ann),'linewidth',3,'color',clrs(4,:));
 legend({'GCB','GCB (GOBMs)','','','','','','','','','','GCB (fCO2)',...
     '','','','','','','','','MOBO-DIC'},'location','northwest');
-export_fig(gcf,['DIC/Figures/GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo.png']);
+export_fig(gcf,fullfile(dic_figures_dir,...
+    ['GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo.png']));
 % GCB, MOBO and Muller
 % scatter(datenum(1999,7,0),m23.canth_inv_94_04/10,200,'p','MarkerFaceColor',clrs(5,:),'MarkerEdgeColor','k');
 scatter(datenum(2009,7,0),2.7,500,'p','MarkerFaceColor',clrs(5,:),'MarkerEdgeColor','k');
 legend({'GCB','GCB (GOBMs)','','','','','','','','','','GCB (fCO2)',...
     '','','','','','','','','MOBO-DIC','Mulller23'},'location','northwest');
-export_fig(gcf,['DIC/Figures/GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo_m23.png']);
+export_fig(gcf,fullfile(dic_figures_dir,...
+    ['GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo_m23.png']));
 % GCB, MOBO, Muller and TRACE
 plot(time_ann(2:end),diff(canth_inv_ann(1:end)),'linewidth',3,'color',clrs(3,:));
 legend({'GCB','GCB (GOBMs)','','','','','','','','','','GCB (fCO2)',...
     '','','','','','','','','MOBO-DIC','Mulller23','TRACE'},...
     'location','northwest');
-export_fig(gcf,['DIC/Figures/GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo_m23_trace.png']);
+export_fig(gcf,fullfile(dic_figures_dir,...
+    ['GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo_m23_trace.png']));
 % GCB, MOBO, Muller, TRACE and GOBAI
 plot(time_ann(2:end),diff(dic_inv_ann(1:end)),'linewidth',3,'color',clrs(2,:));
 legend({'GCB','GCB (GOBMs)','','','','','','','','','','GCB (fCO2)',...
     '','','','','','','','','MOBO-DIC','Mulller23','TRACE','GOBAI-DIC'},...
     'location','northwest');
-export_fig(gcf,['DIC/Figures/GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo_m23_trace_gobai.png']);
+export_fig(gcf,fullfile(dic_figures_dir,...
+    ['GCB_vs_GOBAI_vs_TRACE_flux_' modifier '_' ver '_gcb_mobo_m23_trace_gobai.png']));
 close;
 % inventory trends
 idx_gcb = os.year >= 1993 & os.year <= 2024;

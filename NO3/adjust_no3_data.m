@@ -74,10 +74,10 @@ if include_osd || include_ctd
 end
 
 %% import WOA climatologies
-temp_path = [pwd '/Data/WOA/TEMPERATURE/'];
-sal_path = [pwd '/Data/WOA/SALINITY/'];
-oxy_path = [pwd '/Data/WOA/OXYGEN/'];
-nit_path = [pwd '/Data/WOA/NITRATE/'];
+temp_path = [param_props.woa_path 'TEMPERATURE/'];
+sal_path = [param_props.woa_path 'SALINITY/'];
+oxy_path = [param_props.woa_path 'OXYGEN/'];
+nit_path = [param_props.woa_path 'NITRATE/'];
 for m = 1:12
     WOA.TMP(:,:,:,m) = ncread([temp_path 'woa18_decav_t' sprintf('%02d',m) '_01.nc'],'t_an');
     WOA.SAL(:,:,:,m) = ncread([sal_path 'woa18_decav_s' sprintf('%02d',m) '_01.nc'],'s_an');

@@ -28,7 +28,7 @@ year = num2str(end_year);
 % end
 
 %% load WOD OSD profile data
-folder = 'Data/WOD_Profiles_data';
+folder = param_props.wod_profiles_path;
 if osd_opt == 1 && ctd_opt == 1
     types = {'osd' 'ctd'};
 elseif osd_opt == 1 && ctd_opt == 0

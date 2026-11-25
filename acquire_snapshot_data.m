@@ -10,7 +10,9 @@
 %
 % DATE: 07/02/2025
 
-function acquire_snapshot_data(param_props,data_modes,float_file_ext,snap_date,snap_download,snap_dir)
+function acquire_snapshot_data(param_props,data_modes,float_file_ext,snap_date,snap_download)
+
+snapshot_root = param_props.argo_snapshot_path;
 
 %% Download BGC Argo snapshot
 if snap_download == 1
@@ -102,32 +104,35 @@ if snap_download == 1
 %     clear snap_month count isort
     
     % this is the most commonly used format for file names:
-    filename = regexp(snap_url{isnap}, '\d+\.tar.gz', 'match', 'once');
+    filename = regexp(snap_url{isnap(1)}, '\d+\.tar.gz', 'match', 'once');
     if isempty(filename) % alternate file name format
-        filename = regexp(snap_url{isnap}, '\d+\.tgz', 'match', 'once');
+        filename = regexp(snap_url{isnap(1)}, '\d+\.tgz', 'match', 'once');
     end
     
     % Download snapshot from online DOI if needed
-    if ~exist([snap_dir 'BGC_Argo_Snapshots'],'dir'); mkdir([snap_dir 'BGC_Argo_Snapshots']); end
-    if exist([snap_dir 'BGC_Argo_Snapshots/' num2str(snap_date) '-BgcArgoSprof/'],'dir') ~= 7
+    if ~exist(snapshot_root,'dir'); mkdir(snapshot_root); end
+    snapshot_folder = fullfile(snapshot_root,[num2str(snap_date) '-BgcArgoSprof']);
+    % unknown download issues, November 2026
+    if exist(snapshot_folder,'dir') ~= 7
         url = 'https://www.seanoe.org/data/00311/42182/data/';
         try
-            websave(filename,[url filename]); % download zipped file
+            archive_path = fullfile(snapshot_root,filename);
+            websave(archive_path,[url filename]);
         catch
             disp('There may be no snapshot file available for the specified month.');
             return
         end
-        gunzip(filename,[snap_dir 'BGC_Argo_Snapshots']); % unzip file
+        gunzip(archive_path,snapshot_root);
         % define tarball name
         tarname = regexp(filename, '\d+\.tar', 'match', 'once');
         if isempty(filename) % alternate file name format
-            filename = regexp(snap_url{isnap}, '\d+\.tgz', 'match', 'once');
+            filename = regexp(snap_url{isnap(1)}, '\d+\.tgz', 'match', 'once');
         end
         % untar tarball
-        untar([snap_dir 'BGC_Argo_Snapshots/' tarname],[snap_dir 'BGC_Argo_Snapshots']);
+        untar(fullfile(snapshot_root,tarname),snapshot_root);
         % clean up
-        delete(filename);
-        delete([snap_dir 'BGC_Argo_Snapshots/' tarname]);
+        delete(archive_path);
+        delete(fullfile(snapshot_root,tarname));
         disp('Float snapshot acquired.')
     else
         disp('Float snapshot already downloaded.')
@@ -143,7 +148,7 @@ file_date = datestr(datenum(floor(snap_date/1e2),mod(snap_date,1e2),1),'mmm-yyyy
 if exist([param_props.data_path '/Data/processed_float_' param_props.file_name '_data_' file_date float_file_ext '.mat'],'file') ~= 2
 
 %% Define file structure
-snapshot_path = [snap_dir 'BGC_Argo_Snapshots/' num2str(snap_date) '-BgcArgoSprof/dac']; % define file path
+snapshot_path = fullfile(snapshot_root,[num2str(snap_date) '-BgcArgoSprof'],'dac');
 folderinfo = dir(snapshot_path); % extract info about folders and files
 foldernames = {folderinfo.name}'; % define folder and file names
 idx_folders = find(~contains(foldernames,'.')); % index to folders only

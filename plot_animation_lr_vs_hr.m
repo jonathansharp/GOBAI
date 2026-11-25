@@ -48,11 +48,12 @@ elseif strcmp(param_to_plot,'dic')
 end
 
 % define folder names
+fpaths = path_config('RG','o2');
 if strcmp(type,'bgc')
     folder_old = ['/raid/Data/GOBAI-' param1{param_idx} '/' vrs1 '/'];
     folder_new = ['/raid/Data/GOBAI-' param1{param_idx} '/' vrs2 '/'];
 elseif strcmp(type,'phys')
-    folder_old = '/raid/sharp/matlab/GOBAI/Data/RG_CLIM/';
+    folder_old = fpaths.rg_clim_path;
     folder_new = ['/raid/Data/RFROM/RFROM_' param1{param_idx} '_' vrs2 '/'];
 end
 

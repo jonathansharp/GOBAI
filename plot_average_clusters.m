@@ -1,4 +1,5 @@
 %% Plot cluster averages
+fpaths = path_config(base_grid,'o2');
 pressures = [10 100 500 1000 1975];
 parfor d = 1:length(pressures)
     % establish figure
@@ -11,7 +12,7 @@ parfor d = 1:length(pressures)
     % load dimensions
     if strcmp(base_grid,'RG')
         % file path
-        fpath = [pwd '/Data/RG_CLIM/'];
+        fpath = fpaths.rg_clim_path;
         % load
         Longitude = ncread([fpath 'RG_Climatology_Temp.nc'],'Longitude');
         Latitude = ncread([fpath 'RG_Climatology_Temp.nc'],'Latitude');

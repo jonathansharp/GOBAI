@@ -21,7 +21,7 @@ year = num2str(end_year);
 if exist([param_props.data_path '/Data/processed_wod_' param_props.file_name '_data_' year '.mat'],'file') ~= 2
 
 %% load WOD OSD profile data
-folder = '/med2/WOD_Profiles_data';
+folder = param_props.wod_profiles_path;
 if osd_opt == 1 && ctd_opt == 1
     types = {'osd' 'ctd'};
 elseif osd_opt == 1 && ctd_opt == 0

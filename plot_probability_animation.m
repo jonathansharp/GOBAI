@@ -2,6 +2,8 @@
 
 function plot_probability_animation(base_grid,num_clusters,numWorkers_train)
 
+fpaths = path_config(base_grid,'o2');
+
 % set pressures
 pressures = [2.5 10 50 100 200 300 500 1000 1500 1975];
 
@@ -21,7 +23,7 @@ for d = 2%1:length(pressures)
         % load dimensions
         if strcmp(base_grid,'RG')
             % file path
-            fpath = [pwd '/Data/RG_CLIM/'];
+            fpath = fpaths.rg_clim_path;
             % load
             Longitude = ncread([fpath 'RG_Climatology_Temp.nc'],'Longitude');
             Latitude = ncread([fpath 'RG_Climatology_Temp.nc'],'Latitude');

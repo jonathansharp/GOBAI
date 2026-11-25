@@ -12,6 +12,7 @@ function plot_data_over_clusters(param,base_grid,file_date,float_file_ext,num_cl
 
 %% process parameter name
 param1 = param_name(param);
+fpaths = path_config(base_grid,param);
 
 %% plot data points by cluster
 % load combined data
@@ -34,7 +35,7 @@ parfor p = 1:length(pressures)
     % load dimensions
     if strcmp(base_grid,'RG')
         % file path
-        fpath = [pwd '/Data/RG_CLIM/'];
+        fpath = fpaths.rg_clim_path;
         % load
         Longitude = ncread([fpath 'RG_Climatology_Temp.nc'],'Longitude');
         Latitude = ncread([fpath 'RG_Climatology_Temp.nc'],'Latitude');

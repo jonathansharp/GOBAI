@@ -11,7 +11,8 @@
 % DATE: 09/12/2023
 
 %% Import Roemmich-Gilson Climatology
-fpath = 'Data/RG_CLIM/';
+fpaths = path_config('RG','o2');
+fpath = fpaths.rg_clim_path;
 temp_file = 'RG_ArgoClim_Temperature_2019.nc';
 sal_file = 'RG_ArgoClim_Salinity_2019.nc';
 RG.latitude = ncread([fpath temp_file],'LATITUDE');

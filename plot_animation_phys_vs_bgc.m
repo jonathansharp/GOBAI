@@ -56,8 +56,9 @@ else
 end
 
 % define folder names
+fpaths = path_config('RG','o2');
 if strcmp(type,'lr')
-    folder_phys = '/raid/sharp/matlab/GOBAI/Data/RG_CLIM/';
+    folder_phys = fpaths.rg_clim_path;
     folder_bgc = ['/raid/Data/GOBAI-' param1{param_idx_bgc} '/' vrs_bgc '/'];
 elseif strcmp(type,'hr')
     folder_phys = ['/raid/Data/RFROM/RFROM_' param1{param_idx_phys} '_' vrs_phys '/'];

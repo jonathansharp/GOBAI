@@ -13,8 +13,8 @@ function [TS,months,weeks,timesteps] = load_climatological_TS_data(fpath,base_gr
 %% load climatological data
 if strcmp(base_grid,'RG')
     % load practical salinity and in situ temperature from RG grid
-    [TS,months,weeks,timesteps] = load_RG_dim([fpath '/Data/RG_CLIM/']);
-    TS = load_RG_clim(TS,[fpath '/Data/RG_CLIM/']);
+    [TS,months,weeks,timesteps] = load_RG_dim(fpath);
+    TS = load_RG_clim(TS,fpath);
     % calculate absolute salinity and conservative temperature
     TS = replicate_dims(base_grid,TS,12);
     idx = ~isnan(TS.salinity) & ~isnan(TS.temperature);

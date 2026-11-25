@@ -1,17 +1,20 @@
 % Pressures to plot
 pressures = [10 100 200 400 1250];
-dic_path = '/fast6/dic/GOBAI/RFROM/FFNN/c20_Aug-2026_D/train80_val10_test10/fg/';
+fpaths = path_config('RFROM','dic');
+dic_path = [fpaths.param_path 'GOBAI/RFROM/FFNN/c20_Aug-2026_D/train80_val10_test10/fg/'];
+hot_file = fullfile(fpaths.ancillary_data_path,'HOT_Data.nc');
+bats_file = fullfile(fpaths.ancillary_data_path,'BATS_data.csv');
 
 %% Hawaii Ocean Timeseries
 % HOT Dataset info
-inf = ncinfo('Data/HOT_Data.nc');
+inf = ncinfo(hot_file);
 num_clusters = 15;
 hot.lon = -158;
 hot.lat = 22.75;
 % read data
 for v = 1:length(inf.Variables)
     hot.(inf.Variables(v).Name) = ...
-        ncread('Data/HOT_Data.nc',inf.Variables(v).Name);
+        ncread(hot_file,inf.Variables(v).Name);
     % replace -9 with NaN
     hot.(inf.Variables(v).Name)(hot.(inf.Variables(v).Name) == -9) = NaN;
 end
@@ -46,14 +49,14 @@ hot_stats = cell(3,3);
 [hot_stats{3,1},hot_stats{3,2},hot_stats{3,3}] = ...
     plot_timeseries_comparison(dic_path,'HR-v202606','','DIC','dic',hot,'HOT','dic',pressures,'DIC (\mumol kg^{-1})');
 % save
-save('DIC/hot_stats.mat','hot_stats');
+save(fullfile(fpaths.data_path,'Data','hot_stats.mat'),'hot_stats');
 
 %% Bermuda Atlantic Timeseries
 % web_path = 'https://datadocs.bco-dmo.org/dataset/917255/';
 web_path = 'https://datadocs.bco-dmo.org/dataset/3782/file/QAD9QkVh9ORw3x/3782_v10_bats_bottle.csv';
 % web_file = 'file/M7rPoqyt6vYv4V/917255_v8_bats_bval_bottle.csv';
-websave('Data/BATS_data',[web_path]);
-data_table = readtable('BATS_data.csv');
+if ~isfile(bats_file); websave(bats_file,web_path); end
+data_table = readtable(bats_file);
 % process variables
 bats.lon = data_table.Longitude;
 bats.lat = data_table.Latitude;
@@ -84,7 +87,7 @@ bat_stats = cell(3,3);
 [bat_stats{3,1},bat_stats{3,2},bat_stats{3,3}] = ...
     plot_timeseries_comparison(dic_path,'HR-v202606','','DIC','dic',bats,'BATS','dic',pressures,'DIC (\mumol kg^{-1})');
 % save
-save('DIC/bat_stats.mat','bat_stats');
+save(fullfile(fpaths.data_path,'Data','bat_stats.mat'),'bat_stats');
 
 %% Ocean Station Papa
 % % download OSP dataset

@@ -6,12 +6,15 @@ end
 
 % shared external paths
 fpaths.ancillary_data_path = '/med2/gobai_ancillary_data/';
-fpaths.snapshot_dir = '/med2/';
-fpaths.snapshot_path = '/med2/BGC_Argo_Snapshots/';
+fpaths.argo_snapshot_path = '/med2/BGC_Argo_Snapshots/';
+fpaths.woa_path = '/med2/WOA/';
+fpaths.wod_profiles_path = '/med2/WOD_Profiles_data/';
+fpaths.rg_clim_path = '/med2/RG_CLIM/';
 fpaths.figures_path = '/data2/GOBAI/Figures/';
 param_props.ancillary_data_path = fpaths.ancillary_data_path;
-param_props.snapshot_dir = fpaths.snapshot_dir;
-param_props.snapshot_path = fpaths.snapshot_path;
+param_props.argo_snapshot_path = fpaths.argo_snapshot_path;
+param_props.woa_path = fpaths.woa_path;
+param_props.wod_profiles_path = fpaths.wod_profiles_path;
 param_props.figures_path = fpaths.figures_path;
 
 % model path
@@ -19,8 +22,8 @@ fpaths.model_path = '/med2/model/';
 
 % temperature and salinity paths
 if strcmp(base_grid,'RG')
-    fpaths.temp_path = '/med2/gobai_ancillary_data/RG_CLIM/';
-    fpaths.sal_path = '/med2/gobai_ancillary_data/RG_CLIM/';
+    fpaths.temp_path = fpaths.rg_clim_path;
+    fpaths.sal_path = fpaths.rg_clim_path;
 elseif strcmp(base_grid,'RFROM')
     fpaths.temp_path = '/fast2/temperature/';
     fpaths.sal_path = '/fast3/salinity/';

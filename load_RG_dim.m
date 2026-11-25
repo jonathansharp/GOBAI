@@ -20,7 +20,7 @@ TS.xdim = length(TS.Longitude);
 TS.ydim = length(TS.Latitude);
 TS.zdim = length(TS.Pressure);
 % determine number of monthly timesteps
-TS.Time = ncread('Data/RG_CLIM/RG_Climatology_Temp.nc','Time');
+TS.Time = ncread([fpath 'RG_Climatology_Temp.nc'],'Time');
 timesteps = length(TS.Time);
 months = 1:timesteps;
 weeks = ones(timesteps,1);

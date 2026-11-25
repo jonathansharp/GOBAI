@@ -26,7 +26,7 @@ if exist([param_props.data_path 'Data/processed_wod_ctd_' param_props.file_name 
 % end
 
 %% load WOD CTD profile data
-folder = 'Data/WOD_Profiles_data';
+folder = param_props.wod_profiles_path;
 types = {'CTD'};
 
 %% define variables
