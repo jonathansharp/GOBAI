@@ -29,15 +29,19 @@ if ~exist([fpath fname 'CLIM_' num2str(start_year) '_' num2str(end_year) '.nc'],
         RFROM.(['m' num2str(y) '_time']) = [];
         % extract weekly temperature values and average to monthly
         for m = 1:12
-            RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
-                sprintf('%02s',num2str(m)) '.nc'],'ocean_temperature');
-            RFROM.(['m' num2str(y)]) = ...
-                cat(4,RFROM.(['m' num2str(y)]),mean(RFROM_temp,4,'omitnan'));
-            RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
-                sprintf('%02s',num2str(m)) '.nc'],'time');
-            RFROM.(['m' num2str(y) '_time']) = ...
-                [RFROM.(['m' num2str(y) '_time']);mean(RFROM_temp,'omitnan')];
-            clear RFROM_temp
+            try
+                RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
+                    sprintf('%02s',num2str(m)) '.nc'],'ocean_temperature');
+                RFROM.(['m' num2str(y)]) = ...
+                    cat(4,RFROM.(['m' num2str(y)]),mean(RFROM_temp,4,'omitnan'));
+                RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
+                    sprintf('%02s',num2str(m)) '.nc'],'time');
+                RFROM.(['m' num2str(y) '_time']) = ...
+                    [RFROM.(['m' num2str(y) '_time']);mean(RFROM_temp,'omitnan')];
+                clear RFROM_temp
+            catch
+                warning(['Missing RFROM temperature file for ' num2str(m) '-' num2str(y) '.']);
+            end
         end
         % copy schema to new annual file
         schema = ncinfo([fpath folder fname num2str(y) '_01.nc']);

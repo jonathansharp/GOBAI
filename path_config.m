@@ -42,12 +42,15 @@ elseif strcmp(param,'no3')
     fpaths.param_path = '/fast5/no3/';
     fpaths.param_path_o2 = '/fast4/o2/';
     fpaths.data_path = '/data2/GOBAI/no3/';
+    fpaths.data_path_o2 = '/data2/GOBAI/o2/';
 elseif strcmp(param,'dic')
     fpaths.param_path_temp = '/fast6/dic/';
     fpaths.param_path = '/fast6/dic/';
     fpaths.param_path_o2 = '/fast4/o2/';
     fpaths.param_path_no3 = '/fast5/no3/';
     fpaths.data_path = '/data2/GOBAI/dic/';
+    fpaths.data_path_o2 = '/data2/GOBAI/o2/';
+    fpaths.data_path_no3 = '/data2/GOBAI/no3/';
 else
     error('path_config:UnknownParameter','Unknown parameter: %s',param);
 end

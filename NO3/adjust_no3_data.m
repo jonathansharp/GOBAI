@@ -32,13 +32,9 @@ if include_osd || include_ctd; load([param_props.data_path 'Data/processed_wod_n
         num2str(end_year) '.mat'],'wod_data'); end
 
 %% adjust float O2 data
-load([fpaths.param_path_o2 'Data/float_corr_' file_date '_D_A']);
-% apply linear correction to float O2 (with pressure)
-corr_fac = nan(size(float_data.OXY));
-idx_deep = float_data.PRES >= max_delta_pressure;
-corr_fac(idx_deep) = float_data.PRES(idx_deep).*slp_deep + int_deep;
-idx_shal = float_data.PRES < max_delta_pressure;
-corr_fac(idx_shal) = float_data.PRES(idx_shal).*slp_shal + int_shal;
+load([fpaths.data_path_o2 'Data/float_corr_' file_date '_D_A']);
+% apply the fitted pressure-dependent correction to float O2
+corr_fac = apply_gobai_corr(correction_model, float_data.PRES);
 float_data.OXY_ADJUSTED = float_data.OXY - corr_fac;
 
 %% remove data points based on global range test

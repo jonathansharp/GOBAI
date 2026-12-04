@@ -19,15 +19,17 @@ load([param_props.data_path 'Data/processed_float_dic_data_' file_date float_fil
 load([param_props.data_path 'Data/processed_glodap_dic_data_' glodap_vrs '.mat'],...
     'glodap_data');
 
-%% adjust float oxygen based on previously developed crossover correction
-load([fpaths.param_path_o2 'Data/float_corr_' file_date '_D_A']);
-% apply linear correction to float O2 (with pressure)
-corr_fac = nan(size(float_data.OXY));
-idx_deep = float_data.PRES >= max_delta_pressure;
-corr_fac(idx_deep) = float_data.PRES(idx_deep).*slp_deep + int_deep;
-idx_shal = float_data.PRES < max_delta_pressure;
-corr_fac(idx_shal) = float_data.PRES(idx_shal).*slp_shal + int_shal;
+%% load float o2 adjustmest model
+load([fpaths.data_path_o2 'Data/float_corr_' file_date '_D_A']);
+% apply the fitted pressure-dependent correction to float O2
+corr_fac = apply_gobai_corr(correction_model, float_data.PRES);
 float_data.OXY_ADJUSTED = float_data.OXY - corr_fac;
+
+%% load float no3 adjustmest model
+load([fpaths.data_path_no3 'Data/float_corr_' file_date '_D_A']);
+% apply the fitted pressure-dependent correction to float O2
+corr_fac = apply_gobai_corr(correction_model, float_data.PRES);
+float_data.NIT_ADJUSTED = float_data.NIT - corr_fac;
 
 %% float pH range test
 idx = float_data.PH < 7.3 | float_data.PH > 8.5;

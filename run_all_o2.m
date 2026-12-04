@@ -42,7 +42,6 @@ param_props = param_config(param);
 base_grid = 'RFROM';
 rfrom_ver = 'V2.3';
 [fpaths,param_props] = path_config(base_grid,param,param_props);
-snap_dir = fpaths.snapshot_dir;
 % osse parameters
 model_types = {'GFDL-ESM4' 'CanESM5' 'IPSL-CM6A-LR' 'ACCESS-ESM1-5' 'MPI-ESM1-2-LR'};
 model_folders = {'GFDL-ESM4' 'CanESM5' 'IPSL-CM6A-LR' 'ACCESS-ESM1-5' 'MPI-ESM1-2-LR'};
@@ -69,7 +68,7 @@ RFROM_climatology_sal(rfrom_ver,start_year,end_year);
 %% load and process data
 % acquire data
 acquire_snapshot_data(param_props,data_modes,float_file_ext,snap_date,...
-    snap_download,snap_dir);
+    snap_download);
 acquire_glodap_data(param_props,glodap_vrs,glodap_dir,start_year);
 if osd == 1 | ctd == 1
     acquire_wod_data(param_props,glodap_vrs,start_year,...
@@ -108,9 +107,9 @@ gmm_clustering(param_props,fpaths,base_grid,start_year,...
 % cluster data
 assign_data_to_clusters(param_props,base_grid,snap_date,...
     float_file_ext,clust_vars,num_clusters(clust_n),flt,gld,osd,ctd);
-% % plot clustered data points
-% plot_data_by_cluster(param_props,base_grid,file_date,float_file_ext,...
-%     num_clusters(clust_n),numWorkers_predict,flt,gld,osd,ctd);
+% plot clustered data points
+plot_data_by_cluster(param_props,base_grid,file_date,float_file_ext,...
+    num_clusters(clust_n),numWorkers_predict,flt,gld,osd,ctd);
 % plot_data_over_clusters(param,base_grid,file_date,float_file_ext,...
 %    num_clusters,numWorkers_predict);
 % develop k-fold evaluation indices

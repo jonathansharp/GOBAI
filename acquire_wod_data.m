@@ -61,274 +61,286 @@ tic; parpool(numWorkers_predict); fprintf('Pool initiation: '); toc;
 
 %% load and process variables
 parfor y = start_year:end_year
-  if ~isfile([folder '/wod_' param_props.file_name '_interpolated_' num2str(y)])
-    try
-        % define variables and preallocate
-        dims = {'wod_unique_cast' 'WOD_cruise_identifier' 'time' 'date' 'lat' 'lon'};
-        if strcmp(param_props.file_name,'o2')
-            vars = {'Temperature' 'Salinity' 'z' var_name};
-        elseif strcmp(param_props.file_name,'no3')
-            vars = {'Temperature' 'Salinity' 'z' 'Oxygen' var_name};
-        end
-        vars_both = [dims vars];
-        wod = struct();
-        for v = 1:length(vars_both); wod.(vars_both{v}) = []; end
-        for v = 1:length(vars); wod.([vars{v} '_flag']) = []; end
-        wod.type = [];
+    if ~isfile([folder '/wod_' param_props.file_name '_interpolated_' num2str(y)])
+        try
+            % define variables and preallocate
+            dims = {'wod_unique_cast' 'WOD_cruise_identifier' 'time' 'date' 'lat' 'lon'};
+            if strcmp(param_props.file_name,'o2')
+                vars = {'Temperature' 'Salinity' 'z' var_name};
+            elseif strcmp(param_props.file_name,'no3')
+                vars = {'Temperature' 'Salinity' 'z' 'Oxygen' var_name};
+            end
+            vars_both = [dims vars];
+            wod = struct();
+            for v = 1:length(vars_both); wod.(vars_both{v}) = []; end
+            for v = 1:length(vars); wod.([vars{v} '_flag']) = []; end
+            wod.type = [];
 
-        % loop through for each data type
-        for x = 1:length(types)
-            file = [folder '/wod_' types{x} '_' num2str(y) '.nc'];
-            if exist(file,'file')
-                schema = ncinfo(file);
-                pdim = schema.Dimensions(1).Length;
-                zdim = schema.Dimensions(2).Length;
-                % dimensions
-                wod_temp = struct();
-                for d = 1:length(dims)
-                    wod_temp.(dims{d}) = ncread(file,dims{d});
-                    if strcmp(dims{d},'WOD_cruise_identifier')
-                        wod_temp.(dims{d}) = wod_temp.(dims{d})';
-                    end
-                end
-
-                % download variables
-                for v = 1:length(vars)
-                    wod_temp.(vars{v}) = ncread(file,vars{v});
-                    wod_temp.([vars{v} '_flag']) = ncread(file,[vars{v} '_WODflag']);
-                    wod_temp.([vars{v} '_rows']) = ncread(file,[vars{v} '_row_size']);
-                    wod_temp.([vars{v} '_rows'])(isnan(wod_temp.([vars{v} '_rows']))) = 0;
-                    wod_temp.([vars{v} '_casts']) = ...
-                        wod_temp.wod_unique_cast(wod_temp.([vars{v} '_rows']) > 0);
-                end
-
-                % index to common casts
-                if strcmp(param_props.file_name,'o2')
-                    idx = ismember(wod_temp.wod_unique_cast,wod_temp.Oxygen_casts) & ...
-                          ismember(wod_temp.wod_unique_cast,wod_temp.Temperature_casts) & ...
-                          ismember(wod_temp.wod_unique_cast,wod_temp.Salinity_casts) & ...
-                          ismember(wod_temp.wod_unique_cast,wod_temp.z_casts);
-                elseif strcmp(param_props.file_name,'no3')
-                    idx = ismember(wod_temp.wod_unique_cast,wod_temp.Nitrate_casts) & ...
-                          ismember(wod_temp.wod_unique_cast,wod_temp.Oxygen_casts) & ...
-                          ismember(wod_temp.wod_unique_cast,wod_temp.Temperature_casts) & ...
-                          ismember(wod_temp.wod_unique_cast,wod_temp.Salinity_casts) & ...
-                          ismember(wod_temp.wod_unique_cast,wod_temp.z_casts);
-                end
-
-                % pre-allocate data for common casts
-                for v = 1:length(vars)
-                    wod_temp.([vars{v} '_idx']) = 1;
-                    wod_temp.([vars{v} '_common']) = [];
-                    wod_temp.([vars{v} '_flag_common']) = [];
-                end
-                for d = 1:length(dims)
-                    wod_temp.([dims{d} '_common']) = [];
-                end
-
-                % extract data from common casts
-                for c = 1:length(wod_temp.wod_unique_cast)
-                    if idx(c) % check for common cast
-                        for v = 1:length(vars)
-                            % extract variables and flags for common casts
-                            wod_temp.([vars{v} '_common']) = [wod_temp.([vars{v} '_common']);...
-                                wod_temp.([vars{v}])(wod_temp.([vars{v} '_idx']):wod_temp.([vars{v} '_idx'])+wod_temp.([vars{v} '_rows'])(c)-1,:)];
-                            wod_temp.([vars{v} '_flag_common']) = [wod_temp.([vars{v} '_flag_common']);...
-                                wod_temp.([vars{v} '_flag'])(wod_temp.([vars{v} '_idx']):wod_temp.([vars{v} '_idx'])+wod_temp.([vars{v} '_rows'])(c)-1,:)];
-                        end
-                        % add dimensions for unique casts
-                        for d = 1:length(dims)
-                            wod_temp.([dims{d} '_common']) = [wod_temp.([dims{d} '_common']);...
-                                repmat(wod_temp.([dims{d}])(c,:),wod_temp.([vars{v} '_rows'])(c),1)];
+            % loop through for each data type
+            for x = 1:length(types)
+                file = [folder '/wod_' types{x} '_' num2str(y) '.nc'];
+                if exist(file,'file')
+                    schema = ncinfo(file);
+                    pdim = schema.Dimensions(1).Length;
+                    zdim = schema.Dimensions(2).Length;
+                    % dimensions
+                    wod_temp = struct();
+                    for d = 1:length(dims)
+                        wod_temp.(dims{d}) = ncread(file,dims{d});
+                        if strcmp(dims{d},'WOD_cruise_identifier')
+                            wod_temp.(dims{d}) = wod_temp.(dims{d})';
                         end
                     end
-                    % increase index for each variable
+
+                    % download variables
                     for v = 1:length(vars)
-                        wod_temp.([vars{v} '_idx']) = wod_temp.([vars{v} '_idx'])+wod_temp.([vars{v} '_rows'])(c);
+                        wod_temp.(vars{v}) = ncread(file,vars{v});
+                        wod_temp.([vars{v} '_flag']) = ncread(file,[vars{v} '_WODflag']);
+                        wod_temp.([vars{v} '_rows']) = ncread(file,[vars{v} '_row_size']);
+                        wod_temp.([vars{v} '_rows'])(isnan(wod_temp.([vars{v} '_rows']))) = 0;
+                        wod_temp.([vars{v} '_casts']) = ...
+                            wod_temp.wod_unique_cast(wod_temp.([vars{v} '_rows']) > 0);
+                        % if strcmp(vars{v},'Temperature') | strcmp(vars{v},'Salinity')
+                        %     wod_temp.([vars{v} '_scale']) = ncread(file,[vars{v} '_Scale']);
+                        % elseif strcmp(vars{v},'Oxygen') | strcmp(vars{v},'Nitrate')
+                        %     wod_temp.([vars{v} '_units']) = ncread(file,[vars{v} '_Original_units']);
+                        % end
                     end
-                end
 
-                % index to where all data points have a value and good flag
-                idx = ~isnan(wod_temp.Temperature_common) & wod_temp.Temperature_flag_common == 0 & ...
-                    ~isnan(wod_temp.Salinity_common) & wod_temp.Salinity_flag_common == 0 & ...
-                    ~isnan(wod_temp.z_common) & wod_temp.z_flag_common == 0 & ...
-                    ~isnan(wod_temp.Oxygen_common) & wod_temp.Oxygen_flag_common == 0 & ...
-                    wod_temp.z_common <= 2500;
-                for v = 1:length(vars)
-                    wod.(vars{v}) = [wod.(vars{v});...
-                        wod_temp.([vars{v} '_common'])(idx)];
-                    wod.([vars{v} '_flag']) = [wod.([vars{v} '_flag']);...
-                        wod_temp.([vars{v} '_flag_common'])(idx)];
+                    % index to common casts
+                    if strcmp(param_props.file_name,'o2')
+                        idx = ismember(wod_temp.wod_unique_cast,wod_temp.Oxygen_casts) & ...
+                            ismember(wod_temp.wod_unique_cast,wod_temp.Temperature_casts) & ...
+                            ismember(wod_temp.wod_unique_cast,wod_temp.Salinity_casts) & ...
+                            ismember(wod_temp.wod_unique_cast,wod_temp.z_casts);
+                    elseif strcmp(param_props.file_name,'no3')
+                        idx = ismember(wod_temp.wod_unique_cast,wod_temp.Nitrate_casts) & ...
+                            ismember(wod_temp.wod_unique_cast,wod_temp.Oxygen_casts) & ...
+                            ismember(wod_temp.wod_unique_cast,wod_temp.Temperature_casts) & ...
+                            ismember(wod_temp.wod_unique_cast,wod_temp.Salinity_casts) & ...
+                            ismember(wod_temp.wod_unique_cast,wod_temp.z_casts);
+                    end
+
+                    % pre-allocate data for common casts
+                    for v = 1:length(vars)
+                        wod_temp.([vars{v} '_idx']) = 1;
+                        wod_temp.([vars{v} '_common']) = [];
+                        wod_temp.([vars{v} '_flag_common']) = [];
+                    end
+                    for d = 1:length(dims)
+                        wod_temp.([dims{d} '_common']) = [];
+                    end
+
+                    % extract data from common casts
+                    for c = 1:length(wod_temp.wod_unique_cast)
+                        if idx(c) % check for common cast
+                            for v = 1:length(vars)
+                                % extract variables and flags for common casts
+                                wod_temp.([vars{v} '_common']) = [wod_temp.([vars{v} '_common']);...
+                                    wod_temp.([vars{v}])(wod_temp.([vars{v} '_idx']):wod_temp.([vars{v} '_idx'])+wod_temp.([vars{v} '_rows'])(c)-1,:)];
+                                wod_temp.([vars{v} '_flag_common']) = [wod_temp.([vars{v} '_flag_common']);...
+                                    wod_temp.([vars{v} '_flag'])(wod_temp.([vars{v} '_idx']):wod_temp.([vars{v} '_idx'])+wod_temp.([vars{v} '_rows'])(c)-1,:)];
+                            end
+                            % add dimensions for unique casts
+                            for d = 1:length(dims)
+                                wod_temp.([dims{d} '_common']) = [wod_temp.([dims{d} '_common']);...
+                                    repmat(wod_temp.([dims{d}])(c,:),wod_temp.([vars{v} '_rows'])(c),1)];
+                            end
+                        end
+                        % increase index for each variable
+                        for v = 1:length(vars)
+                            wod_temp.([vars{v} '_idx']) = wod_temp.([vars{v} '_idx'])+wod_temp.([vars{v} '_rows'])(c);
+                        end
+                    end
+
+                    % index to where all data points have a value and good flag
+                    idx = ~isnan(wod_temp.Temperature_common) & wod_temp.Temperature_flag_common == 0 & ...
+                        ~isnan(wod_temp.Salinity_common) & wod_temp.Salinity_flag_common == 0 & ...
+                        ~isnan(wod_temp.z_common) & wod_temp.z_flag_common == 0 & ...
+                        ~isnan(wod_temp.Oxygen_common) & wod_temp.Oxygen_flag_common == 0 & ...
+                        wod_temp.z_common <= 2500;
+                    for v = 1:length(vars)
+                        wod.(vars{v}) = [wod.(vars{v});...
+                            wod_temp.([vars{v} '_common'])(idx)];
+                        wod.([vars{v} '_flag']) = [wod.([vars{v} '_flag']);...
+                            wod_temp.([vars{v} '_flag_common'])(idx)];
+                    end
+                    for d = 1:length(dims)
+                        wod.(dims{d}) = [wod.(dims{d});...
+                            wod_temp.([dims{d} '_common'])(idx,:)];
+                    end
+                    % add type (1 = osd and 2 = ctd)
+                    if strcmp(types{x},'osd')
+                        wod.type = [wod.type;ones(length(wod_temp.Temperature_common(idx)),1)];
+                    elseif strcmp(types{x},'ctd')
+                        wod.type = [wod.type;repmat(2,length(wod_temp.Temperature_common(idx)),1)];
+                    end
+                    disp([num2str(y) ' processed - ' types{x} '.']);
                 end
-                for d = 1:length(dims)
-                    wod.(dims{d}) = [wod.(dims{d});...
-                        wod_temp.([dims{d} '_common'])(idx,:)];
-                end
-                % add type (1 = osd and 2 = ctd)
-                if strcmp(types{x},'osd')
-                    wod.type = [wod.type;ones(length(wod_temp.Temperature_common(idx)),1)];
-                elseif strcmp(types{x},'ctd')
-                    wod.type = [wod.type;repmat(2,length(wod_temp.Temperature_common(idx)),1)];
-                end
-                disp([num2str(y) ' processed - ' types{x} '.']);
             end
-        end
 
-        %% adjust time
-        wod.time = datenum(1770,1,1+wod.time);
-        wod.date = datevec(wod.time);
-        wod.year = wod.date(:,1);
-        wod.month = wod.date(:,2);
-        wod.day = wod.date(:,3);
+            %% adjust time
+            wod.time = datenum(1770,1,1+wod.time);
+            wod.date = datevec(wod.time);
+            wod.year = wod.date(:,1);
+            wod.month = wod.date(:,2);
+            wod.day = wod.date(:,3);
 
-        %% calculate pressure from depth
-        wod.pres = gsw_p_from_z(-wod.z,wod.lat);
+            %% calculate pressure from depth
+            wod.pres = gsw_p_from_z(-wod.z,wod.lat);
 
-        %% plot unprocessed profile locations
-        % figure(1); hold on;
-        % set(gcf,'visible','on','position',[100 100 1600 800]);
-        % m_proj('robinson','lon',[20 380]);
-        % m_coast('patch',rgb('gray'));
-        % m_grid('linestyle','-','xticklabels',[],'yticklabels',[],'ytick',-90:30:90);
-        % lon_temp = convert_lon(convert_lon(wod.lon,'0-360'));
-        % lon_temp(lon_temp < 20) = lon_temp(lon_temp < 20) + 360;
-        % m_scatter(lon_temp,wod.lat,'.k');
-        % hold off;
+            %% plot unprocessed profile locations
+            % figure(1); hold on;
+            % set(gcf,'visible','on','position',[100 100 1600 800]);
+            % m_proj('robinson','lon',[20 380]);
+            % m_coast('patch',rgb('gray'));
+            % m_grid('linestyle','-','xticklabels',[],'yticklabels',[],'ytick',-90:30:90);
+            % lon_temp = convert_lon(convert_lon(wod.lon,'0-360'));
+            % lon_temp(lon_temp < 20) = lon_temp(lon_temp < 20) + 360;
+            % m_scatter(lon_temp,wod.lat,'.k');
+            % hold off;
 
-        %% pre-allocate data structure
-        wod_data = struct();
-        wod_data.(param_props.temp_name) = [];
-        if strcmp(param_props.file_name,'no3')
-            wod_data.OXY = [];
-        end
-        wod_data.LAT = [];
-        wod_data.LON = [];
-        wod_data.PRES = [];
-        wod_data.TIME = [];
-        wod_data.YEAR = [];
-        wod_data.DAY = [];
-        wod_data.TEMP = [];
-        wod_data.SAL = [];
-        wod_data.CRU = [];
-        wod_data.ID = [];
-        wod_data.TYPE = [];
+            %% pre-allocate data structure
+            wod_data = struct();
+            wod_data.(param_props.temp_name) = [];
+            if strcmp(param_props.file_name,'no3')
+                wod_data.OXY = [];
+            end
+            wod_data.LAT = [];
+            wod_data.LON = [];
+            wod_data.PRES = [];
+            wod_data.TIME = [];
+            wod_data.YEAR = [];
+            wod_data.DAY = [];
+            wod_data.TEMP = [];
+            wod_data.SAL = [];
+            wod_data.CRU = [];
+            wod_data.ID = [];
+            wod_data.TYPE = [];
 
-        %% construct depth axis on which to interpolate
-        zi = ([2.5 10:10:170 182.5 200:20:440 462.5 500:50:1350 1412.5 1500:100:1900 1975])';
-        % define variables to interpolate
-        if strcmp(param_props.file_name,'o2')
-            vars = {var_name 'Salinity' 'Temperature'};
-            varsi = {param_props.temp_name 'SAL' 'TEMP'};
-        elseif strcmp(param_props.file_name,'no3')
-            vars = {var_name 'Salinity' 'Temperature' 'Oxygen'};
-            varsi = {param_props.temp_name 'SAL' 'TEMP' 'OXY'};
-        end
-        
-        % define station ids
-        stations = unique(wod.wod_unique_cast);
+            %% construct depth axis on which to interpolate
+            zi = ([2.5 10:10:170 182.5 200:20:440 462.5 500:50:1350 1412.5 1500:100:1900 1975])';
+            % define variables to interpolate
+            if strcmp(param_props.file_name,'o2')
+                vars = {var_name 'Salinity' 'Temperature'};
+                varsi = {param_props.temp_name 'SAL' 'TEMP'};
+            elseif strcmp(param_props.file_name,'no3')
+                vars = {var_name 'Salinity' 'Temperature' 'Oxygen'};
+                varsi = {param_props.temp_name 'SAL' 'TEMP' 'OXY'};
+            end
+            
+            % define station ids
+            stations = unique(wod.wod_unique_cast);
 
-        %% process data
-        for f = 1:length(stations) % for each unique station id
+            %% process data
+            for f = 1:length(stations) % for each unique station id
 
-            %% index according to station id
-            idx = wod.wod_unique_cast == stations(f);
-
-            %% interpolate (if profile doesn't overlap with a glodap profile)
-            % same day and within about 5km as a glodap profile
-            overlap_idx_glodap = any(abs(glodap_data.LAT-mean(wod.lat(idx))) < 0.05 & ...
-                abs(glodap_data.LON-mean(wod.lon(idx))) < 0.05 & ...
-                abs(glodap_data.TIME-mean(wod.time(idx))) < 1);
-
-            if ~overlap_idx_glodap
-
-                if unique(wod.type(idx)) == 2
-                    % same day and within about 5km as a bottle profile
-                    overlap_idx_bottle = any(abs(wod.lat(wod.type==1)-mean(wod.lat(idx))) < 0.05 & ...
-                        abs(wod.lon(wod.type==1)-mean(wod.lon(idx))) < 0.05 & ...
-                        abs(wod.time(wod.type==1)-mean(wod.time(idx))) < 1);
-                elseif unique(wod.type(idx)) == 1
-                    overlap_idx_bottle = false;
+                %% index according to station id
+                idx = wod.wod_unique_cast == stations(f);
+                
+                % skip if all oxygen values in profile are less than 20
+                % (indication of possible incorrect [O2] units)
+                if all(wod.Oxygen(idx) < 20)
+                    disp(['Station ' num2str(stations(f)) ' excluded due to possible incorrect units.']);
+                    continue % skip
                 end
 
-                if ~overlap_idx_bottle
+                %% interpolate (if profile doesn't overlap with a glodap profile)
+                % same day and within about 5km as a glodap profile
+                overlap_idx_glodap = any(abs(glodap_data.LAT-mean(wod.lat(idx))) < 0.05 & ...
+                    abs(glodap_data.LON-mean(wod.lon(idx))) < 0.05 & ...
+                    abs(glodap_data.TIME-mean(wod.time(idx))) < 1);
 
-                    % loop through station ids, interpolate profiles and log data
-                    for k = 1:numel(vars) % for each variable
+                if ~overlap_idx_glodap
 
-                        % get temporary pressure
-                        temp_pres = wod.pres(idx);
-                        temp_var = wod.(vars{k})(idx);
-                        [~,unique_idx_pres] = unique(temp_pres);
+                    if unique(wod.type(idx)) == 2
+                        % same day and within about 5km as a bottle profile
+                        overlap_idx_bottle = any(abs(wod.lat(wod.type==1)-mean(wod.lat(idx))) < 0.05 & ...
+                            abs(wod.lon(wod.type==1)-mean(wod.lon(idx))) < 0.05 & ...
+                            abs(wod.time(wod.type==1)-mean(wod.time(idx))) < 1);
+                    elseif unique(wod.type(idx)) == 1
+                        overlap_idx_bottle = false;
+                    end
 
-                        if length(unique_idx_pres) > 5 % if more than five depths are available
+                    if ~overlap_idx_bottle
 
-                            % interpolate to edges (without extrapolation)
-                            temp_var_i = interp1(temp_pres(unique_idx_pres),...
-                                temp_var(unique_idx_pres),zi,'linear');
+                        % loop through station ids, interpolate profiles and log data
+                        for k = 1:numel(vars) % for each variable
 
-                            % if there is a greater than 0.1 % change per meter
-                            % at the bottom of the profile, remove extrapolated values
-                            % pres_axis = temp_pres(unique_idx_pres);
-                            % var_axis = temp_var(unique_idx_pres);
-                            % if abs((100*((var_axis(end)-var_axis(end-1))./var_axis(end)))./...
-                            %         (pres_axis(end)-pres_axis(end-1))) > 0.5
-                            %     temp_var_i(zi>max(pres_axis)) = NaN;
-                            % end
+                            % get temporary pressure
+                            temp_pres = wod.pres(idx);
+                            temp_var = wod.(vars{k})(idx);
+                            [~,unique_idx_pres] = unique(temp_pres);
 
-                            % log interpolated profiles in data structure
-                            wod_data.(varsi{k}) = [wod_data.(varsi{k});temp_var_i];
+                            if length(unique_idx_pres) > 5 % if more than five depths are available
 
-                        else
+                                % interpolate to edges (without extrapolation)
+                                temp_var_i = interp1(temp_pres(unique_idx_pres),...
+                                    temp_var(unique_idx_pres),zi,'linear');
 
-                            wod_data.(varsi{k}) = [wod_data.(varsi{k});nan(length(zi),1)];
+                                % if there is a greater than 0.1 % change per meter
+                                % at the bottom of the profile, remove extrapolated values
+                                % pres_axis = temp_pres(unique_idx_pres);
+                                % var_axis = temp_var(unique_idx_pres);
+                                % if abs((100*((var_axis(end)-var_axis(end-1))./var_axis(end)))./...
+                                %         (pres_axis(end)-pres_axis(end-1))) > 0.5
+                                %     temp_var_i(zi>max(pres_axis)) = NaN;
+                                % end
+
+                                % log interpolated profiles in data structure
+                                wod_data.(varsi{k}) = [wod_data.(varsi{k});temp_var_i];
+
+                            else
+
+                                wod_data.(varsi{k}) = [wod_data.(varsi{k});nan(length(zi),1)];
+
+                            end
 
                         end
 
-                    end
+                        %% log extra data in interpolated data structure
+                        wod_data.LAT = [wod_data.LAT;...
+                            repmat(mean(wod.lat(idx)),length(zi),1)];
+                        wod_data.LON = [wod_data.LON;...
+                            repmat(mean(wod.lon(idx)),length(zi),1)];
+                        wod_data.PRES = [wod_data.PRES;zi];
+                        wod_data.TIME = [wod_data.TIME;...
+                            repmat(mean(wod.time(idx)),length(zi),1)];
+                        wod_data.YEAR = [wod_data.YEAR;...
+                            repmat(mean(wod.year(idx)),length(zi),1)];
+                        wod_data.DAY = [wod_data.DAY;...
+                            repmat(mean(wod.day(idx)),length(zi),1)];
+                        wod_data.CRU = [wod_data.CRU;...
+                            repmat(wod.WOD_cruise_identifier(find(idx,1),:),length(zi),1)];
+                        wod_data.ID = [wod_data.ID;...
+                            repmat(mean(wod.wod_unique_cast(idx)),length(zi),1)];
+                        wod_data.TYPE = [wod_data.TYPE;...
+                            repmat(mean(wod.type(idx)),length(zi),1)];
 
-                    %% log extra data in interpolated data structure
-                    wod_data.LAT = [wod_data.LAT;...
-                        repmat(mean(wod.lat(idx)),length(zi),1)];
-                    wod_data.LON = [wod_data.LON;...
-                        repmat(mean(wod.lon(idx)),length(zi),1)];
-                    wod_data.PRES = [wod_data.PRES;zi];
-                    wod_data.TIME = [wod_data.TIME;...
-                        repmat(mean(wod.time(idx)),length(zi),1)];
-                    wod_data.YEAR = [wod_data.YEAR;...
-                        repmat(mean(wod.year(idx)),length(zi),1)];
-                    wod_data.DAY = [wod_data.DAY;...
-                        repmat(mean(wod.day(idx)),length(zi),1)];
-                    wod_data.CRU = [wod_data.CRU;...
-                        repmat(wod.WOD_cruise_identifier(find(idx,1),:),length(zi),1)];
-                    wod_data.ID = [wod_data.ID;...
-                        repmat(mean(wod.wod_unique_cast(idx)),length(zi),1)];
-                    wod_data.TYPE = [wod_data.TYPE;...
-                        repmat(mean(wod.type(idx)),length(zi),1)];
+                    end
 
                 end
 
             end
 
+            % remove depths with no data
+            idx = true(size(wod_data.TEMP));
+            for v = 1:length(varsi)
+            idx(isnan(wod_data.(varsi{v}))) = false;
+            end
+            vars = fieldnames(wod_data);
+            for v = 1:length(vars)
+                wod_data.(vars{v}) = wod_data.(vars{v})(idx,:);
+            end
+
+            % save year of interpolated data
+            parsave([folder '/wod_interpolated_' num2str(y)],wod_data,'wod_data');
+
+        catch ME
+            fprintf(['Error in iteration for ' num2str(y) ', Line ' num2str(ME.stack(end).line) ': ' ME.message '\n']);
         end
 
-        % remove depths with no data
-        idx = true(size(wod_data.TEMP));
-        for v = 1:length(varsi)
-           idx(isnan(wod_data.(varsi{v}))) = false;
-        end
-        vars = fieldnames(wod_data);
-        for v = 1:length(vars)
-            wod_data.(vars{v}) = wod_data.(vars{v})(idx,:);
-        end
-
-        % save year of interpolated data
-        parsave([folder '/wod_interpolated_' num2str(y)],wod_data,'wod_data');
-
-    catch ME
-        fprintf(['Error in iteration for ' num2str(y) ', Line ' num2str(ME.stack(end).line) ': ' ME.message '\n']);
     end
-
-  end
   
 end
 

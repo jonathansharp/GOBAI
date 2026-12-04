@@ -41,7 +41,6 @@ param_props = param_config(param);
 base_grid = 'RFROM';
 rfrom_ver = 'V2.3';
 [fpaths,param_props] = path_config(base_grid,param,param_props);
-snap_dir = fpaths.snapshot_dir;
 % osse parameters
 model_types = {'GFDL-ESM4' 'CanESM5' 'IPSL-CM6A-LR' 'ACCESS-ESM1-5' 'MPI-ESM1-2-LR'};
 model_folders = {'GFDL-ESM4' 'CanESM5' 'IPSL-CM6A-LR' 'ACCESS-ESM1-5' 'MPI-ESM1-2-LR'};
@@ -57,7 +56,7 @@ ctd = 0;
 %% load and process data
 % acquire data
 acquire_snapshot_data(param_props,data_modes,float_file_ext,snap_date,...
-    snap_download,snap_dir);
+    snap_download);
 acquire_glodap_data(param_props,glodap_vrs,start_year);
 if osd == 1 | ctd == 1; acquire_wod_data(param_props,...
     glodap_vrs,start_year,osd,ctd,numWorkers_predict); end

@@ -43,8 +43,8 @@ elseif strcmp(p,'dic')
     param_props.woa_name = '';
     param_props.edges = 1900:2:2400;
     param_props.units = '(umol kg^{-1})';
-     param_props.units_long = 'micromole per kilogram';
-   param_props.long_param_name = 'Dissolved Inorganic Carbon';
+    param_props.units_long = 'micromole per kilogram';
+    param_props.long_param_name = 'Dissolved Inorganic Carbon';
     param_props.dec_points = 1;
     param_props.cmap = cmocean('matter');
 else

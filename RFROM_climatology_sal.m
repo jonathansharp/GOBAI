@@ -29,41 +29,46 @@ if ~exist([fpath fname 'CLIM_' num2str(start_year) '_' num2str(end_year) '.nc'],
         RFROM.(['m' num2str(y) '_time']) = [];
         % extract weekly salinity values and average to monthly
         for m = 1:12
-            RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
-                sprintf('%02s',num2str(m)) '.nc'],'ocean_salinity');
-            RFROM.(['m' num2str(y)]) = ...
-                cat(4,RFROM.(['m' num2str(y)]),mean(RFROM_temp,4,'omitnan'));
-            RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
-                sprintf('%02s',num2str(m)) '.nc'],'time');
-            RFROM.(['m' num2str(y) '_time']) = ...
-                [RFROM.(['m' num2str(y) '_time']);mean(RFROM_temp,'omitnan')];
-            clear RFROM_temp
+            try
+                RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
+                    sprintf('%02s',num2str(m)) '.nc'],'ocean_salinity');
+                RFROM.(['m' num2str(y)]) = ...
+                    cat(4,RFROM.(['m' num2str(y)]),mean(RFROM_temp,4,'omitnan'));
+                RFROM_temp = ncread([fpath folder fname num2str(y) '_' ...
+                    sprintf('%02s',num2str(m)) '.nc'],'time');
+                RFROM.(['m' num2str(y) '_time']) = ...
+                    [RFROM.(['m' num2str(y) '_time']);mean(RFROM_temp,'omitnan')];
+                clear RFROM_temp
+            catch
+                warning(['Missing RFROM salinity file for ' num2str(m) '-' num2str(y) '.']);
+            end
         end
-        % copy schema to new annual file
-        schema = ncinfo([fpath folder fname num2str(y) '_01.nc']);
-        schema.Dimensions(3).Length = 12;
-        schema.Variables(3).Size = 12;
-        schema.Variables(3).Dimensions.Length = 12;
-        schema.Variables(5).Size = [1440,720,58,12];
-        schema.Variables(5).Dimensions(4).Length = 12;
-        if isfile([fpath folder '_annual' fname num2str(y) '.nc'])
-            delete([fpath folder '_annual' fname num2str(y) '.nc']);
-        end
-        ncwriteschema([fpath folder '_annual' fname num2str(y) '.nc'],schema);
-        clear schema
-        % add dimensional variables to monthly file
-        vars = {'longitude' 'latitude' 'mean_pressure' 'mean_pressure_bnds'};
-        for v = 1:length(vars)
-            a=ncread([fpath folder fname num2str(y) '_01.nc'],vars{v});
-            ncwrite([fpath folder '_annual' fname num2str(y) '.nc'],vars{v},a);
-        end
-        % add averages to monthly file
-        ncwrite([fpath folder '_annual' fname num2str(y) '.nc'],...
-            'time',RFROM.(['m' num2str(y) '_time']));
-        ncwrite([fpath folder '_annual' fname num2str(y) '.nc'],...
-            'ocean_salinity',RFROM.(['m' num2str(y)]));
-        % clean up
-        clear RFROM a m v y vars
+    end
+    % copy schema to new annual file
+    schema = ncinfo([fpath folder fname num2str(y) '_01.nc']);
+    schema.Dimensions(3).Length = 12;
+    schema.Variables(3).Size = 12;
+    schema.Variables(3).Dimensions.Length = 12;
+    schema.Variables(5).Size = [1440,720,58,12];
+    schema.Variables(5).Dimensions(4).Length = 12;
+    if isfile([fpath folder '_annual' fname num2str(y) '.nc'])
+        delete([fpath folder '_annual' fname num2str(y) '.nc']);
+    end
+    ncwriteschema([fpath folder '_annual' fname num2str(y) '.nc'],schema);
+    clear schema
+    % add dimensional variables to monthly file
+    vars = {'longitude' 'latitude' 'mean_pressure' 'mean_pressure_bnds'};
+    for v = 1:length(vars)
+        a=ncread([fpath folder fname num2str(y) '_01.nc'],vars{v});
+        ncwrite([fpath folder '_annual' fname num2str(y) '.nc'],vars{v},a);
+    end
+    % add averages to monthly file
+    ncwrite([fpath folder '_annual' fname num2str(y) '.nc'],...
+        'time',RFROM.(['m' num2str(y) '_time']));
+    ncwrite([fpath folder '_annual' fname num2str(y) '.nc'],...
+        'ocean_salinity',RFROM.(['m' num2str(y)]));
+    % clean up
+    clear RFROM a m v y vars
     end
 
     %% create climatological file

@@ -10,138 +10,133 @@
 %
 % DATE: 07/02/2025
 
-function acquire_snapshot_data(param_props,data_modes,float_file_ext,snap_date,snap_download)
+function acquire_snapshot_data(param_props,data_modes,float_file_ext,snap_date)
 
 snapshot_root = param_props.argo_snapshot_path;
 
 %% Download BGC Argo snapshot
-if snap_download == 1
     
-    % set search patterns for parsing of web page
-    pattern = 'BGC Sprof data files (';
-    pat_month = 'BGC Sprof data files \(20\d{2}-\d{2}-\d{2} snapshot\)';
-    mth_idx = length(pattern) + 1; % first character of YYYY-MM
-    
-    % download the web page that contains the links to all snapshots
-    options = weboptions; options.Timeout = 10; % increase timeout options
-    page = webread('https://www.seanoe.org/data/00311/42182/');
-    idx = strfind(page, pattern);
-    if isempty(idx)
-        fprintf('The snapshot web page could not be read properly.\n')
-        return
-    end
-    clear pattern options 
-    
-    % determine which snapshots are available
-    snap_month = [];
-    snap_size = [];
-    snap_url = {};
-    count = 0;
-    for i = 1:length(idx)
-        this_link = page(idx(i):min(idx(i)+1200, length(page)));
-        match_month = regexp(this_link, pat_month, 'match', 'once');
-        % pat_url = '"fileUrl":"http[\w/:.]+"';
-        % match_url = regexp(this_link, pat_url, 'match', 'once');
-        pat_url = 'href\s*=\s*"([^"]+)"';
-        match_url_tokens = regexp(this_link, pat_url, 'tokens', 'once');
-        % pat_size = '"size":\d+';
-        % match_size = regexp(this_link, pat_size, 'match', 'once');
-        pat_size = '\d+(\.\d+)?\s*(Go|Mo|GB|MB|KB|Ko)';
-        match_size = regexp(this_link, pat_size, 'match', 'once');
-        % note that some snapshots are only available on demand, for those,
-        % there is no fileUrl entry
-        if ~isempty(match_month)
-            count = count + 1;
-            year = str2double(match_month(mth_idx:mth_idx+3));
-            month = str2double(match_month(mth_idx+5:mth_idx+6));
-            snap_month(count) = 100 * year + month;
-            % Check if a URL href was found
-            if ~isempty(match_url_tokens)
-                snap_url{count} = match_url_tokens{1};
-                % fprintf('snapshot URL identified from SEANOE');
+% set search patterns for parsing of web page
+pattern = 'BGC Sprof data files (';
+pat_month = 'BGC Sprof data files \(20\d{2}-\d{2}-\d{2} snapshot\)';
+mth_idx = length(pattern) + 1; % first character of YYYY-MM
+
+% download the web page that contains the links to all snapshots
+options = weboptions; options.Timeout = 10; % increase timeout options
+page = webread('https://www.seanoe.org/data/00311/42182/');
+idx = strfind(page, pattern);
+if isempty(idx)
+    fprintf('The snapshot web page could not be read properly.\n')
+    return
+end
+clear pattern options 
+
+% determine which snapshots are available
+snap_month = [];
+snap_size = [];
+snap_url = {};
+count = 0;
+for i = 1:length(idx)
+    this_link = page(idx(i):min(idx(i)+1200, length(page)));
+    match_month = regexp(this_link, pat_month, 'match', 'once');
+    % pat_url = '"fileUrl":"http[\w/:.]+"';
+    % match_url = regexp(this_link, pat_url, 'match', 'once');
+    pat_url = 'href\s*=\s*"([^"]+)"';
+    match_url_tokens = regexp(this_link, pat_url, 'tokens', 'once');
+    % pat_size = '"size":\d+';
+    % match_size = regexp(this_link, pat_size, 'match', 'once');
+    pat_size = '\d+(\.\d+)?\s*(Go|Mo|GB|MB|KB|Ko)';
+    match_size = regexp(this_link, pat_size, 'match', 'once');
+    % note that some snapshots are only available on demand, for those,
+    % there is no fileUrl entry
+    if ~isempty(match_month)
+        count = count + 1;
+        year = str2double(match_month(mth_idx:mth_idx+3));
+        month = str2double(match_month(mth_idx+5:mth_idx+6));
+        snap_month(count) = 100 * year + month;
+        % Check if a URL href was found
+        if ~isempty(match_url_tokens)
+            snap_url{count} = match_url_tokens{1};
+            % fprintf('snapshot URL identified from SEANOE');
+        else
+            % Fallback for Argo GDAC / SEANOE standard snapshot naming scheme
+            % e.g., https://data-argo.ifremer.fr/snapshot/argo_bgc_flags_202608.zip
+            snap_url{count} = sprintf('https://data-argo.ifremer.fr/snapshot/argo_bgc_%04d%02d.zip', year, month);
+            % fprintf('snapshot URL identified from IFREMER');
+        end
+        % Parse human-readable size string
+        if ~isempty(match_size)
+            parts = strsplit(strtrim(match_size));
+            num = str2double(parts{1});
+            unit = upper(parts{2});
+        
+            % Convert to approximate bytes
+            if contains(unit, {'GO', 'GB'})
+                snap_size(count) = uint64(num * 1024^3);
+            elseif contains(unit, {'MO', 'MB'})
+                snap_size(count) = uint64(num * 1024^2);
             else
-                % Fallback for Argo GDAC / SEANOE standard snapshot naming scheme
-                % e.g., https://data-argo.ifremer.fr/snapshot/argo_bgc_flags_202608.zip
-                snap_url{count} = sprintf('https://data-argo.ifremer.fr/snapshot/argo_bgc_%04d%02d.zip', year, month);
-                % fprintf('snapshot URL identified from IFREMER');
+                snap_size(count) = uint64(num);
             end
-            % Parse human-readable size string
-            if ~isempty(match_size)
-                parts = strsplit(strtrim(match_size));
-                num = str2double(parts{1});
-                unit = upper(parts{2});
-            
-                % Convert to approximate bytes
-                if contains(unit, {'GO', 'GB'})
-                    snap_size(count) = uint64(num * 1024^3);
-                elseif contains(unit, {'MO', 'MB'})
-                    snap_size(count) = uint64(num * 1024^2);
-                else
-                    snap_size(count) = uint64(num);
-                end
-            else
-                snap_size(count) = -1;
-            end
+        else
+            snap_size(count) = -1;
         end
     end
-    clear pat_month mth_idx page idx snap_size this_link match_month
-    clear pat_url match_url pat_size match_size year month i
-    
-    % return error if no snapshots are found
-    if ~count
-        fprintf('No matching snapshots were found.\n')
-        return
-    end
+end
+clear pat_month mth_idx page idx snap_size this_link match_month
+clear pat_url match_url pat_size match_size year month i
 
-    % use the year/month snapshot input
-    isnap = find(snap_month == snap_date);
-    clear snap_month count
+% return error if no snapshots are found
+if ~count
+    fprintf('No matching snapshots were found.\n')
+    return
+end
+
+% use the year/month snapshot input
+isnap = find(snap_month == snap_date);
+clear snap_month count
 
 %     % use the most recent snapshot, need to sort them by snap_date
 %     [~,isort] = sort(snap_month,'descend'); % most recent will be first
 %     isnap = isort(1);
 %     snap_date = snap_month(isnap); % assignment makes it easier going forward
 %     clear snap_month count isort
-    
-    % this is the most commonly used format for file names:
-    filename = regexp(snap_url{isnap(1)}, '\d+\.tar.gz', 'match', 'once');
-    if isempty(filename) % alternate file name format
-        filename = regexp(snap_url{isnap(1)}, '\d+\.tgz', 'match', 'once');
-    end
-    
-    % Download snapshot from online DOI if needed
-    if ~exist(snapshot_root,'dir'); mkdir(snapshot_root); end
-    snapshot_folder = fullfile(snapshot_root,[num2str(snap_date) '-BgcArgoSprof']);
-    % unknown download issues, November 2026
-    if exist(snapshot_folder,'dir') ~= 7
-        url = 'https://www.seanoe.org/data/00311/42182/data/';
-        try
-            archive_path = fullfile(snapshot_root,filename);
-            websave(archive_path,[url filename]);
-        catch
-            disp('There may be no snapshot file available for the specified month.');
-            return
-        end
-        gunzip(archive_path,snapshot_root);
-        % define tarball name
-        tarname = regexp(filename, '\d+\.tar', 'match', 'once');
-        if isempty(filename) % alternate file name format
-            filename = regexp(snap_url{isnap(1)}, '\d+\.tgz', 'match', 'once');
-        end
-        % untar tarball
-        untar(fullfile(snapshot_root,tarname),snapshot_root);
-        % clean up
-        delete(archive_path);
-        delete(fullfile(snapshot_root,tarname));
-        disp('Float snapshot acquired.')
-    else
-        disp('Float snapshot already downloaded.')
-    end
-    clear url snap_url isnap filename tarname
-    
-else
-    disp('Float snapshot download not requested.')
+
+% this is the most commonly used format for file names:
+filename = regexp(snap_url{isnap(end)}, '\d+\.tar.gz', 'match', 'once');
+if isempty(filename) % alternate file name format
+    filename = regexp(snap_url{isnap(end)}, '\d+\.tgz', 'match', 'once');
 end
+
+% Download snapshot from online DOI if needed
+if ~exist(snapshot_root,'dir'); mkdir(snapshot_root); end
+snapshot_folder = fullfile(snapshot_root,[num2str(snap_date) '-BgcArgoSprof']);
+% unknown download issues, November 2026
+if exist(snapshot_folder,'dir') ~= 7
+    url = 'https://www.seanoe.org/data/00311/42182/data/';
+    try
+        archive_path = fullfile(snapshot_root,filename);
+        websave(archive_path,[url filename]);
+    catch
+        disp('There may be no snapshot file available for the specified month.');
+        return
+    end
+    gunzip(archive_path,snapshot_root);
+    % define tarball name
+    tarname = regexp(filename, '\d+\.tar', 'match', 'once');
+    if isempty(filename) % alternate file name format
+        filename = regexp(snap_url{isnap(end)}, '\d+\.tgz', 'match', 'once');
+    end
+    % untar tarball
+    untar(fullfile(snapshot_root,tarname),snapshot_root);
+    % clean up
+    delete(archive_path);
+    delete(fullfile(snapshot_root,tarname));
+    disp('Float snapshot acquired.')
+else
+    disp('Float snapshot already downloaded.')
+end
+clear url snap_url isnap filename tarname
 
 %% Only do all this if downloaded float matlab file does not exist
 file_date = datestr(datenum(floor(snap_date/1e2),mod(snap_date,1e2),1),'mmm-yyyy');

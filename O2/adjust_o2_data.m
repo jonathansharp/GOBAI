@@ -32,7 +32,7 @@ if include_osd || include_ctd; load([param_props.data_path 'Data/processed_wod_o
         num2str(end_year) '.mat'],'wod_data'); end
 
 %% only do if file doesn't exist
-if exist([param_props.data_path 'Data/crossover_data_' file_date float_file_ext '.mat'],'file') ~= 2
+% if exist([param_props.data_path 'Data/crossover_data_' file_date float_file_ext '.mat'],'file') ~= 2
 
 %% remove data points based on global range test
 % 480 umol/kg used as max for WOD range checks
@@ -84,9 +84,9 @@ end
 % end
 
 %% import WOA climatologies
-temp_path = [param_props.ancillary_data_path 'WOA/TEMPERATURE/'];
-sal_path = [param_props.ancillary_data_path 'WOA/SALINITY/'];
-oxy_path = [param_props.ancillary_data_path 'WOA/OXYGEN/'];
+temp_path = [param_props.woa_path 'TEMPERATURE/'];
+sal_path = [param_props.woa_path 'SALINITY/'];
+oxy_path = [param_props.woa_path 'OXYGEN/'];
 for m = 1:12
     WOA.TMP(:,:,:,m) = ncread([temp_path 'woa18_decav_t' sprintf('%02d',m) '_01.nc'],'t_an');
     WOA.SAL(:,:,:,m) = ncread([sal_path 'woa18_decav_s' sprintf('%02d',m) '_01.nc'],'s_an');
@@ -170,22 +170,44 @@ if include_float
     % clean up
     clear counts bin_centers c h myColorMap
     
-    %% remove float data points more than 3 sigmas from WOA value for each depth
-    pres_levels = unique(float_data.PRES);
+    %% remove float profiles with a median relative deviation from WOA over 50%
     idx_rem = false(length(WOA_delta),1);
-    st_dev_delta_pres = nan(size(pres_levels));
-    mean_delta_pres = nan(size(pres_levels));
-    for z = 1:length(pres_levels)
-        pres_idx = float_data.PRES == pres_levels(z);
-        st_dev_delta_pres(z) = std(WOA_delta(pres_idx),[],'omitnan');
-        mean_delta_pres(z) = mean(WOA_delta(pres_idx),'omitnan');
-        idx_rem(pres_idx) = WOA_delta(pres_idx) > mean_delta_pres(z)+3.*st_dev_delta_pres(z) | ...
-            WOA_delta(pres_idx) < mean_delta_pres(z)-3.*st_dev_delta_pres(z);
+    min_valid_levels = 5;
+    min_reference_o2 = 20; % umol/kg; percentage differences are unstable below this
+    relative_tolerance = 0.5;
+    prof_ids = unique(float_data.PROF_ID);
+    n_flagged_profiles = 0;
+    n_insufficient_profiles = 0;
+    n_low_reference_profiles = 0;
+    for p = 1:length(prof_ids)
+        idx = float_data.PROF_ID == prof_ids(p);
+        valid_idx = idx & isfinite(WOA_delta) & isfinite(WOA_match);
+        
+        % if nnz(valid_idx) < min_valid_levels
+        %     n_insufficient_profiles = n_insufficient_profiles + 1;
+        %     continue
+        % end
+
+        % reference_o2 = median(WOA_match(valid_idx));
+        % if reference_o2 <= min_reference_o2
+        %     n_low_reference_profiles = n_low_reference_profiles + 1;
+        %     continue
+        % end
+
+        relative_deviation = median(abs(WOA_delta(valid_idx))) / reference_o2;
+        if relative_deviation > relative_tolerance
+            idx_rem(idx) = true;
+            n_flagged_profiles = n_flagged_profiles + 1;
+        end
     end
+    disp([num2str(n_flagged_profiles) ' float profiles excluded by WOA comparison test.']);
+    disp([num2str(n_insufficient_profiles) ' profiles retained without screening (' ...
+        'fewer than ' num2str(min_valid_levels) ' valid WOA matches); ' ...
+        num2str(n_low_reference_profiles) ' retained without screening (median WOA O2 <= ' ...
+        num2str(min_reference_o2) ' umol/kg).']);
     disp([num2str(sum(idx_rem)) ' float data points removed by WOA comparison test (' ...
         num2str(100*(sum(idx_rem)/length(float_data.PROF_ID))) ' % of data)']);
     vars = fieldnames(float_data);
-    % plot(mean_delta_pres,pres_levels); xlabel('Float - WOA'); ylabel('pres.');
     for v = 1:length(vars)
         float_data.(vars{v})(idx_rem) = [];
     end
@@ -286,22 +308,48 @@ close
 % clean up
 clear counts bin_centers c h myColorMap
 
-%% remove WOD data points more than 3 sigmas from WOA value for each depth
-pres_levels = unique(wod_data.PRES);
+%% remove WOD profiles with a median relative deviation from WOA over 50%
 idx_rem = false(length(WOA_delta),1);
-st_dev_delta_pres = nan(size(pres_levels));
-mean_delta_pres = nan(size(pres_levels));
-for z = 1:length(pres_levels)
-    pres_idx = wod_data.PRES == pres_levels(z);
-    st_dev_delta_pres(z) = std(WOA_delta(pres_idx),[],'omitnan');
-    mean_delta_pres(z) = mean(WOA_delta(pres_idx),'omitnan');
-    idx_rem(pres_idx) = WOA_delta(pres_idx) > mean_delta_pres(z)+3.*st_dev_delta_pres(z) | ...
-        WOA_delta(pres_idx) < mean_delta_pres(z)-3.*st_dev_delta_pres(z);
+min_valid_levels = 5;
+min_reference_o2 = 20; % umol/kg; percentage differences are unstable below this
+relative_tolerance = 0.5; % 50% difference allowed
+prof_ids = unique(wod_data.ID);
+n_flagged_profiles = 0;
+n_insufficient_profiles = 0;
+n_low_reference_profiles = 0;
+for p = 1:length(prof_ids)
+    idx = wod_data.ID == prof_ids(p);
+    valid_idx = idx & isfinite(WOA_delta) & isfinite(WOA_match);
+
+    % if nnz(valid_idx) < min_valid_levels
+    %     n_insufficient_profiles = n_insufficient_profiles + 1;
+    %     continue
+    % end
+
+    % reference_o2 = median(WOA_match(valid_idx));
+    % if reference_o2 <= min_reference_o2
+    %     n_low_reference_profiles = n_low_reference_profiles + 1;
+    %     continue
+    % end
+
+    relative_deviation = median(abs(WOA_delta(valid_idx))) / reference_o2;
+    if relative_deviation > relative_tolerance
+        idx_rem(idx) = true;
+        n_flagged_profiles = n_flagged_profiles + 1;
+    end
+
 end
+% print summary of flagged profiles
+disp([num2str(n_flagged_profiles) ' WOD profiles excluded by WOA comparison test.']);
+disp([num2str(n_insufficient_profiles) ' profiles retained without screening (' ...
+    'fewer than ' num2str(min_valid_levels) ' valid WOA matches); ' ...
+    num2str(n_low_reference_profiles) ' retained without screening (median WOA O2 <= ' ...
+    num2str(min_reference_o2) ' umol/kg).']);
 disp([num2str(sum(idx_rem)) ' WOD data points removed by WOA comparison test (' ...
     num2str(100*(sum(idx_rem)/length(wod_data.ID))) ' % of data)']);
+
+% remove flagged data
 vars = fieldnames(wod_data);
-% plot(mean_delta_pres,pres_levels); xlabel('Float - WOA'); ylabel('pres.');
 for v = 1:length(vars)
     wod_data.(vars{v})(idx_rem) = [];
 end
@@ -322,16 +370,6 @@ close
 % clean up
 clear WOA_match WOA_delta WOA_delta_per mean_delta st_dev_delta idx_rem v vars
 end
-
-% prof_ids = unique(wod_data.PROF_ID);
-% for p = 1:length(prof_ids)
-%     idx = prof_ids(p) == wod_data.PROF_ID;
-%     figure;
-%     plot(wod_data.OXY(idx),wod_data.PRES(idx));
-%     set(gca,'ydir','reverse');
-%     keyboard
-%     close
-% end
 
 %% Co-locate and compare float and glodap data (via profile crossovers)
 pres_levels = [2.5 10:10:170 182.5 200:20:440 462.5 500:50:1350 1412.5 1500:100:1900 1975]';
@@ -483,11 +521,11 @@ if ~exist([param_props.data_path 'Data'],'dir'); mkdir([param_props.data_path 'D
 save([param_props.data_path 'Data/crossover_data_' file_date float_file_ext],'crossover','idx','-v7.3')
 
 
-else
+% else
 
-disp(['Float data crossovers (' erase(float_file_ext,'_') ') for ' file_date ' already determined.']);
+% disp(['Float data crossovers (' erase(float_file_ext,'_') ') for ' file_date ' already determined.']);
 
-end
+% end
 
 %% develop O2 correction
 % load crossover data
@@ -610,8 +648,10 @@ exportgraphics(gcf,[param_props.data_path 'Figures/Data/corr_summary_' file_date
 close
 
 %% develop a depth-dependent correction (using unified equation with a delta maximum)
+
 % index
 idx = ~isnan(crossover.oxy_float) & ~isnan(crossover.oxy_ship);
+
 % determine average delta by pressure level
 pressures = unique(crossover.pres(idx));
 avg_delta_by_p = nan(size(pressures));
@@ -621,6 +661,7 @@ for p = 1:length(pressures)
     avg_delta_by_p(p) = mean(crossover.oxy_delta(idx_p),'omitnan');
     avg_by_p(p) = mean(crossover.oxy_ship(idx_p),'omitnan');
 end
+
 % find maximum crossover offset
 valid_delta = isfinite(pressures) & isfinite(avg_delta_by_p);
 if ~any(valid_delta)
@@ -632,12 +673,15 @@ candidate_deltas = avg_delta_by_p(valid_delta);
 [~,idx_max_delta] = max(abs(candidate_deltas));
 max_delta_pressure = candidate_pressures(idx_max_delta);
 disp(['Maximum crossover offset at ' num2str(max_delta_pressure) ' dbar.'])
-correction_model = fit_pressure_correction(pressures, avg_delta_by_p, ...
-    max_delta_pressure);
-fit_est = apply_pressure_correction(correction_model, pressures);
-crossover.corr_fac = apply_pressure_correction(correction_model, crossover.pres);
-crossover.oxy_float_corr = crossover.oxy_float - crossover.corr_fac;
-% plot offset as a function of pressure
+
+% fit and apply correction model
+correction_model = fit_gobai_corr(pressures, avg_delta_by_p, ...
+    max_delta_pressure); % fit correction equation
+fit_est = apply_gobai_corr(correction_model, pressures); % apply to interpolated pressures
+crossover.corr_fac = apply_gobai_corr(correction_model, crossover.pres); % apply to crossover data
+crossover.oxy_float_corr = crossover.oxy_float - crossover.corr_fac; % adjust crossover data
+
+%% plot offset as a function of pressure
 figure; hold on;
 plot(avg_delta_by_p,pressures,'k','linewidth',2);
 plot(fit_est,pressures,'g-','linewidth',2);
@@ -653,7 +697,7 @@ close
 % slp = mdl.Coefficients.Estimate(2);
 % int = mdl.Coefficients.Estimate(1);
 
-% apply linear correction to float O2 (with per sat)
+%% apply linear correction to float O2 (with per sat)
 % corr_fac = slp .* crossover.oxy_sat_float + int; % modelled saturation delta
 % crossover.oxy_float_sat_per_corr = crossover.oxy_float_sat_per - corr_fac;
 % crossover.oxy_float_corr = (crossover.oxy_float_sat_per_corr./100).*crossover.oxy_sat_float;
@@ -667,13 +711,8 @@ if ~exist([param_props.data_path 'Data'],'dir'); mkdir([param_props.data_path 'D
 % save(['O2/Data/float_corr_' file_date float_file_ext],'slp','int');
 % clear slp int
 save([param_props.data_path 'Data/crossover_data_' file_date float_file_ext],'crossover','idx','-v7.3')
-slp_shal = correction_model.coefficients(2);
-slp_deep = correction_model.coefficients(3);
-int_shal = correction_model.coefficients(1) - slp_shal*max_delta_pressure;
-int_deep = correction_model.coefficients(1) - slp_deep*max_delta_pressure;
 save([param_props.data_path 'Data/float_corr_' file_date float_file_ext], ...
-    'correction_model','slp_deep','int_deep','slp_shal','int_shal', ...
-    'max_delta_pressure');
+    'correction_model','max_delta_pressure');
 
 %% plot uncorrected float vs. ship residuals
 load([param_props.data_path 'Data/crossover_data_' file_date float_file_ext],'crossover','idx');
@@ -889,24 +928,25 @@ load([param_props.data_path 'Data/float_corr_' file_date float_file_ext], ...
 vars = fieldnames(float_data);
 for v = 1:length(vars)
     if strcmp(vars{v},'OXY')
+       
         % calculate float oxygen saturation
-        Ts = log((298.15 - float_data.TEMP)./(273.15 + float_data.TEMP)); 
-        % The coefficents below are from the second column of Table 1 of Garcia and
-        % Gordon (1992)
-        a0 =  5.80871; 
-        a1 =  3.20291;
-        a2 =  4.17887;
-        a3 =  5.10006;
-        a4 = -9.86643e-2;
-        a5 =  3.80369;
-        b0 = -7.01577e-3;
-        b1 = -7.70028e-3;
-        b2 = -1.13864e-2;
-        b3 = -9.51519e-3;
-        c0 = -2.75915e-7;
-        float_data.OXY_SAT = exp(a0 + Ts.*(a1 + Ts.*(a2 + Ts.*(a3 + Ts.*(a4 + a5*Ts)))) ...
-                  + float_data.SAL.*(b0 + Ts.*(b1 + Ts.*(b2 + b3*Ts)) + c0*float_data.SAL));
-        float_data.OXY_SAT_PER = 100*(float_data.OXY./float_data.OXY_SAT);
+        % Ts = log((298.15 - float_data.TEMP)./(273.15 + float_data.TEMP)); 
+        % % The coefficents below are from the second column of Table 1 of Garcia and
+        % % Gordon (1992)
+        % a0 =  5.80871; 
+        % a1 =  3.20291;
+        % a2 =  4.17887;
+        % a3 =  5.10006;
+        % a4 = -9.86643e-2;
+        % a5 =  3.80369;
+        % b0 = -7.01577e-3;
+        % b1 = -7.70028e-3;
+        % b2 = -1.13864e-2;
+        % b3 = -9.51519e-3;
+        % c0 = -2.75915e-7;
+        % float_data.OXY_SAT = exp(a0 + Ts.*(a1 + Ts.*(a2 + Ts.*(a3 + Ts.*(a4 + a5*Ts)))) ...
+        %           + float_data.SAL.*(b0 + Ts.*(b1 + Ts.*(b2 + b3*Ts)) + c0*float_data.SAL));
+        % float_data.OXY_SAT_PER = 100*(float_data.OXY./float_data.OXY_SAT);
 
         % apply linear correction to float O2 (with per sat)
         % float_data_adjusted.OXY = double(((float_data.OXY_SAT_PER - ...
@@ -917,7 +957,7 @@ for v = 1:length(vars)
         % float_data_adjusted.OXY = float_data.OXY - corr_fac;
 
         % apply the fitted pressure-dependent correction
-        corr_fac = apply_pressure_correction(correction_model, float_data.PRES);
+        corr_fac = apply_gobai_corr(correction_model, float_data.PRES);
         float_data_adjusted.OXY = float_data.OXY - corr_fac;
 
     else
@@ -949,52 +989,4 @@ if include_glodap
         glodap_vrs '.mat'],'glodap_data','file_date','-v7.3');
 end
 
-end
-
-function model = fit_pressure_correction(pressures, oxy_deltas, breakpoint)
-if ~isvector(pressures) || ~isvector(oxy_deltas) || ...
-        numel(pressures) ~= numel(oxy_deltas)
-    error('adjust_o2_data:InvalidFitData', ...
-        'Pressures and oxygen deltas must be vectors of equal length.');
-end
-if ~isscalar(breakpoint) || ~isfinite(breakpoint)
-    error('adjust_o2_data:InvalidBreakpoint', ...
-        'The pressure breakpoint must be a finite scalar.');
-end
-
-pressures = pressures(:);
-oxy_deltas = oxy_deltas(:);
-valid = isfinite(pressures) & isfinite(oxy_deltas);
-pressures = pressures(valid);
-oxy_deltas = oxy_deltas(valid);
-if ~any(pressures < breakpoint) || ~any(pressures > breakpoint)
-    error('adjust_o2_data:BreakpointNeedsBothSides', ...
-        'The breakpoint must have valid pressure data on both sides.');
-end
-
-d = pressures - breakpoint;
-design = [ones(size(d)), min(d,0), max(d,0)];
-if rank(design) < 3
-    error('adjust_o2_data:InsufficientFitData', ...
-        'The pressure data do not support fitting both segment slopes.');
-end
-
-% Constrain the profile to have a minimum at the breakpoint.
-constraints = [0 1 0; 0 0 -1];
-coefficients = lsqlin(design, oxy_deltas, constraints, [0; 0]);
-model = struct('breakpoint', breakpoint, ...
-    'coefficients', coefficients(:));
-end
-
-function correction = apply_pressure_correction(model, input_pressures)
-if ~isstruct(model) || ~isfield(model,'breakpoint') || ...
-        ~isfield(model,'coefficients') || numel(model.coefficients) ~= 3
-    error('adjust_o2_data:InvalidCorrectionModel', ...
-        'Expected a model returned by fit_pressure_correction.');
-end
-
-d = input_pressures - model.breakpoint;
-coefficients = model.coefficients(:);
-correction = coefficients(1) + coefficients(2).*min(d,0) + ...
-    coefficients(3).*max(d,0);
 end

@@ -87,7 +87,7 @@ parfor p = 1:length(pressures)
     c.TickLength = 0;
     % save figure
     dname = [param_props.data_path 'Figures/Clusters/' base_grid '_c' num2str(num_clusters)];
-    if ~isfolder([pwd '/' dname]); mkdir(dname); end
+    if ~isfolder(dname); mkdir(dname); end
     export_fig(gcf,[dname '/clustered_data' coverage '_' float_ext glodap_ext osd_ext ctd_ext ...
         '_' num2str(pressures(p)) '.png'],'-transparent','-silent');
     close
